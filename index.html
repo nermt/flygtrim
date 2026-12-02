@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flygtrim">
+<title>Flygtrim</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="envbadge" hidden></div>
+
+<!-- Inloggning -->
+<section id="view-login" class="view login" hidden>
+  <img src="./icons/icon-192.png" alt="" width="72" height="72" class="logo">
+  <h1>Flygtrim</h1>
+  <p class="muted">Håll koll på flygvanan för ditt UL-certifikat.</p>
+  <form id="form-email" class="stack">
+    <label>E-post<input type="email" name="email" autocomplete="email" required></label>
+    <button type="submit">Skicka inloggningsmejl</button>
+    <button type="button" class="ghost" id="btn-have-link">Jag har redan ett mejl</button>
+  </form>
+  <form id="form-code" class="stack" hidden>
+    <p class="muted" id="sent-info">Vi har skickat ett mejl till <b id="sent-to"></b>.</p>
+    <p class="muted small">Håll fingret på länken i mejlet, välj <b>Kopiera länk</b> och klistra in den här. Innehåller mejlet en kod kan du skriva in den i stället.</p>
+    <label>Länk eller kod från mejlet<input name="code" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <button type="button" class="ghost" id="btn-paste">Klistra in</button>
+    <button type="submit">Logga in</button>
+    <button type="button" class="ghost" id="btn-other-email">Annan e-post</button>
+  </form>
+  <p class="msg" id="login-msg"></p>
+</section>
+
+<!-- Översikt -->
+<section id="view-oversikt" class="view" hidden>
+  <header>
+    <h1>Flygtrim</h1>
+    <p class="lede">Du <b id="lage">…</b> kravet på 12 timmar och 12 landningar de senaste 12 månaderna. Flyger du inget mer hamnar du under gränsen <b id="forsta">…</b>.</p>
+    <p class="msg warn" id="offline-msg" hidden>Ingen anslutning – visar senast sparade pass.</p>
+  </header>
+
+  <div class="cards">
+    <div class="card"><span class="label">Flygtid, senaste 12 mån</span><span class="big"><span id="timmar">–</span> h</span><span class="sub">Krav: minst 12 h</span></div>
+    <div class="card"><span class="label">Starter och landningar, senaste 12 mån</span><span class="big" id="landningar">–</span><span class="sub">Krav: minst 12 på NUF/NLF</span></div>
+    <div class="card"><span class="label">Jämn takt för att aldrig hamna under</span><span class="big"><span id="takt">–</span> h/mån</span><span class="sub">12 h fördelat fram till första bristdatum</span></div>
+    <div class="card"><span class="label">Passagerare</span><span class="big" id="paxstatus">–</span><span class="sub"><span id="paxh">–</span> av 10 h sedan certifikatet · <span id="paxl">–</span> av 3 landningar senaste 90 dagar</span></div>
+    <div class="card"><span class="label">Repetitionsutbildning med instruktör (1 h)</span><span class="big" id="rep">–</span><span class="sub" id="rep-sub">Ställ in datum under Inställningar</span></div>
+  </div>
+
+  <h2>Timmar kvar i fönstret om du inte flyger mer</h2>
+  <p class="muted">Varje steg nedåt är pass som blir äldre än 12 månader. Under den streckade linjen behöver nya pass fylla upp.</p>
+  <div class="chart" id="chart"></div>
+
+  <h2>Vad du behöver ha flugit, och när</h2>
+  <p class="muted">Nya timmar och landningar (flugna från i dag) som krävs vid varje datum för att ligga kvar på 12.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Från och med</th><th class="num">Timmar kvar</th><th class="num">Nya timmar</th><th class="num">Landn. kvar</th><th class="num">Nya landn.</th></tr></thead>
+    <tbody id="avfall"></tbody>
+  </table></div>
+
+  <details class="notes">
+    <summary>Regler och antaganden</summary>
+    <ul>
+      <li>TSFS 2021:26, 2 kap. 10 §: minst 12 starter och landningar med NUF/NLF och minst 12 h flygtid de senaste 12 månaderna. Utbildningstid (dual och solo) räknas som flygtid.</li>
+      <li>2 kap. 12 §: passagerare kräver 10 h på NUF/NLF efter att certifikatet utfärdades och 3 starter och landningar senaste 90 dagarna.</li>
+      <li>Repetitionsutbildning: 1 h med instruktör inom 24 månader.</li>
+      <li>Ett pass räknas till och med samma datum ett år senare. Flygtrim är ett hjälpmedel – loggboken och regelverket gäller.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- Pass -->
+<section id="view-pass" class="view" hidden>
+  <h1>Pass</h1>
+  <h2>Lägg till pass</h2>
+  <form class="grid" id="addform">
+    <label>Datum<input type="date" name="datum" required></label>
+    <label>Från<input name="fran" value="ESSP" maxlength="8" autocapitalize="characters"></label>
+    <label>Till<input name="till" value="ESSP" maxlength="8" autocapitalize="characters"></label>
+    <label>Av (UTC)<input name="av" inputmode="numeric" placeholder="1335" maxlength="4"></label>
+    <label>På (UTC)<input name="pa" inputmode="numeric" placeholder="1450" maxlength="4"></label>
+    <label>Tid (h)<input name="tid" inputmode="decimal" placeholder="1,3" required></label>
+    <label>Funktion<select name="funktion"><option value="pic">PIC</option><option value="solo">Solo</option><option value="dual">Dual</option></select></label>
+    <label>Landningar<input name="landningar" type="number" min="0" max="200" value="1" required></label>
+    <label class="wide">Anm.<input name="anm" maxlength="200"></label>
+    <div class="row wide"><button type="submit">Spara</button><span class="msg" id="addmsg"></span></div>
+  </form>
+
+  <h2>Läs in från foton</h2>
+  <p class="muted" id="scan-off">Lägg in din Claude-nyckel under Inställningar för att läsa av loggbokssidor från foton.</p>
+  <div id="scan-on" hidden>
+    <p class="muted">Fota uppslagen. Raderna läses av och visas för granskning innan något sparas.</p>
+    <div class="row">
+      <input type="file" id="files" accept="image/*" multiple>
+      <button id="scanbtn" disabled>Läs av</button>
+    </div>
+    <p class="msg" id="scanmsg"></p>
+    <div id="review" hidden>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Spara</th><th>Datum</th><th>Från</th><th>Till</th><th>Av</th><th>På</th><th>Tid</th><th>Funktion</th><th>Landn.</th><th>Anm.</th><th>Notering</th></tr></thead>
+        <tbody id="reviewrows"></tbody>
+      </table></div>
+      <div class="row"><button id="savescan">Spara markerade</button><button class="ghost" id="cancelscan">Avbryt</button></div>
+    </div>
+  </div>
+
+  <h2>Inlagda pass</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Datum</th><th>Från</th><th>Till</th><th class="num">Tid</th><th>Funktion</th><th class="num">Landn.</th><th>Anm.</th><th></th></tr></thead>
+    <tbody id="passrows"></tbody>
+  </table></div>
+</section>
+
+<!-- Inställningar -->
+<section id="view-installningar" class="view" hidden>
+  <h1>Inställningar</h1>
+  <p class="muted">Inloggad som <b id="me"></b></p>
+
+  <h2>Certifikat</h2>
+  <form class="grid" id="certform">
+    <label>Certifikatet utfärdat<input type="date" name="cert_date"></label>
+    <label>Repetitionsutbildning senast<input type="date" name="rep_deadline"></label>
+    <div class="row wide"><button type="submit">Spara</button><span class="msg" id="certmsg"></span></div>
+  </form>
+
+  <h2>Claude-nyckel för fotoinläsning</h2>
+  <p class="muted">Nyckeln sparas bara i den här webbläsaren på den här enheten och skickas aldrig till Flygtrims databas. Skapa en på console.anthropic.com.</p>
+  <form class="grid" id="keyform">
+    <label class="wide">API-nyckel<input type="password" name="key" autocomplete="off" placeholder="sk-ant-…"></label>
+    <label class="wide">Modell<input name="model" placeholder="claude-sonnet-5-5"></label>
+    <div class="row wide"><button type="submit">Spara</button><button type="button" class="ghost" id="clearkey">Ta bort nyckel</button><span class="msg" id="keymsg"></span></div>
+  </form>
+
+  <h2>Import och export</h2>
+  <p class="muted">CSV med kolumnerna datum, fran, till, av, pa, tid, funktion, landningar, anm. Rader som redan finns (samma datum och avgångstid) hoppas över.</p>
+  <div class="row">
+    <label class="filebtn">Importera CSV<input type="file" id="csvfile" accept=".csv,text/csv" hidden></label>
+    <button class="ghost" id="exportcsv">Exportera CSV</button>
+  </div>
+  <p class="msg" id="csvmsg"></p>
+
+  <h2>Konto</h2>
+  <div class="row"><button class="ghost" id="logout">Logga ut</button></div>
+  <p class="muted small">Flygtrim <span id="version"></span> · miljö <span id="envname"></span></p>
+</section>
+
+<nav id="tabbar" hidden>
+  <button data-view="oversikt" class="active">Översikt</button>
+  <button data-view="pass">Pass</button>
+  <button data-view="installningar">Inställningar</button>
+</nav>
+
+<div id="update-banner" hidden><span>Ny version av Flygtrim finns.</span><button id="reload">Ladda om</button></div>
+
+<script src="./vendor/supabase.js"></script>
+<script src="./config.js"></script>
+<script src="./logic.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
