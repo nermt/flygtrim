@@ -1,5 +1,5 @@
-// Flygtrim service worker. Höj VERSION vid varje publicering så att appen erbjuder omladdning.
-const VERSION = '1.1.0';
+// Flygtrim service worker. Bump VERSION (and APP_VERSION in app.js) on every release so the app offers a reload.
+const VERSION = '1.2.0';
 const CACHE = `flygtrim-${VERSION}`;
 const SHELL = [
   './', './index.html', './styles.css', './config.js', './logic.js', './app.js',
@@ -20,7 +20,7 @@ self.addEventListener('activate', (ev) => {
 
 self.addEventListener('message', (ev) => { if (ev.data === 'skipWaiting') self.skipWaiting(); });
 
-// Bara appens egna filer cachas. Anrop till Supabase och Claude går alltid direkt till nätet.
+// Only the app's own files are cached. Requests to Supabase and Anthropic always go to the network.
 self.addEventListener('fetch', (ev) => {
   const url = new URL(ev.request.url);
   if (ev.request.method !== 'GET' || url.origin !== self.location.origin) return;

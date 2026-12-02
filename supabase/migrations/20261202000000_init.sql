@@ -1,23 +1,23 @@
--- Flygtrim: flygpass och inställningar per användare.
--- Varje rad tillhör en användare (auth.users) och skyddas av row level security.
+-- Flygtrim: flights and settings per user.
+-- Every row belongs to a user (auth.users) and is protected by row level security.
 
 create table if not exists public.flights (
-  id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  datum       date not null,
-  fran        text not null default '' check (char_length(fran) <= 8),
-  till        text not null default '' check (char_length(till) <= 8),
-  av          text not null default '' check (av ~ '^([0-9]{4})?$'),
-  pa          text not null default '' check (pa ~ '^([0-9]{4})?$'),
-  tid         numeric(5,2) not null check (tid > 0 and tid <= 24),
-  funktion    text not null check (funktion in ('dual', 'solo', 'pic')),
-  landningar  integer not null default 0 check (landningar between 0 and 200),
-  anm         text not null default '' check (char_length(anm) <= 200),
-  created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  flight_date   date not null,
+  dep_airport   text not null default '' check (char_length(dep_airport) <= 8),
+  arr_airport   text not null default '' check (char_length(arr_airport) <= 8),
+  off_time      text not null default '' check (off_time ~ '^([0-9]{4})?$'),
+  on_time       text not null default '' check (on_time ~ '^([0-9]{4})?$'),
+  flight_hours  numeric(5,2) not null check (flight_hours > 0 and flight_hours <= 24),
+  role          text not null check (role in ('dual', 'solo', 'pic')),
+  landings      integer not null default 0 check (landings between 0 and 200),
+  remarks       text not null default '' check (char_length(remarks) <= 200),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
 );
 
-create index if not exists flights_user_datum on public.flights (user_id, datum);
+create index if not exists flights_user_date on public.flights (user_id, flight_date);
 
 create table if not exists public.settings (
   user_id       uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -44,23 +44,23 @@ create trigger settings_touch before update on public.settings
 alter table public.flights enable row level security;
 alter table public.settings enable row level security;
 
-drop policy if exists "egna pass läsa" on public.flights;
-drop policy if exists "egna pass skapa" on public.flights;
-drop policy if exists "egna pass ändra" on public.flights;
-drop policy if exists "egna pass ta bort" on public.flights;
-create policy "egna pass läsa" on public.flights for select to authenticated using (user_id = (select auth.uid()));
-create policy "egna pass skapa" on public.flights for insert to authenticated with check (user_id = (select auth.uid()));
-create policy "egna pass ändra" on public.flights for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-create policy "egna pass ta bort" on public.flights for delete to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "own flights select" on public.flights;
+drop policy if exists "own flights insert" on public.flights;
+drop policy if exists "own flights update" on public.flights;
+drop policy if exists "own flights delete" on public.flights;
+create policy "own flights select" on public.flights for select to authenticated using (user_id = (select auth.uid()));
+create policy "own flights insert" on public.flights for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "own flights update" on public.flights for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "own flights delete" on public.flights for delete to authenticated using (user_id = (select auth.uid()));
 
-drop policy if exists "egna inställningar läsa" on public.settings;
-drop policy if exists "egna inställningar skapa" on public.settings;
-drop policy if exists "egna inställningar ändra" on public.settings;
-create policy "egna inställningar läsa" on public.settings for select to authenticated using (user_id = (select auth.uid()));
-create policy "egna inställningar skapa" on public.settings for insert to authenticated with check (user_id = (select auth.uid()));
-create policy "egna inställningar ändra" on public.settings for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "own settings select" on public.settings;
+drop policy if exists "own settings insert" on public.settings;
+drop policy if exists "own settings update" on public.settings;
+create policy "own settings select" on public.settings for select to authenticated using (user_id = (select auth.uid()));
+create policy "own settings insert" on public.settings for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "own settings update" on public.settings for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
--- Används av Home Assistant-pingen som håller gratisprojektet vaket.
+-- Called by the Home Assistant keep-alive ping that stops a free-tier project from pausing.
 create or replace function public.ping() returns text
 language sql stable as $$ select 'pong'::text $$;
 grant execute on function public.ping() to anon, authenticated;

@@ -1,6 +1,6 @@
-// Flygtrim – vilken Supabase-miljö appen pratar med.
-// Den publika nyckeln (anon/publishable key) får ligga här: det är radreglerna i databasen som skyddar datan.
-// Lägg ALDRIG service_role-nyckeln eller någon Claude-nyckel i den här filen.
+// Flygtrim – which Supabase environment the app talks to.
+// The public (anon/publishable) key is safe to commit: row level security in the database protects the data.
+// NEVER put the service_role/secret key or any Claude key in this file.
 window.FLYGTRIM_ENVS = {
   dev: {
     supabaseUrl: 'https://qbqmngwvqkqbgwuyfety.supabase.co',
@@ -12,8 +12,8 @@ window.FLYGTRIM_ENVS = {
   },
 };
 
-// Prod när appen körs från GitHub Pages, annars dev (localhost m.m.).
-// ?env=dev eller ?env=prod i adressen tvingar en miljö.
+// Prod when served from GitHub Pages, otherwise dev (localhost etc.).
+// ?env=dev or ?env=prod in the URL forces an environment.
 window.FLYGTRIM_ENV = (() => {
   const forced = new URLSearchParams(location.search).get('env');
   if (forced === 'dev' || forced === 'prod') return forced;

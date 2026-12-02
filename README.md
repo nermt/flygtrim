@@ -1,62 +1,70 @@
 # Flygtrim
 
-En PWA som håller koll på aktuell erfarenhet för UL-certifikat (TSFS 2021:26):
+A PWA that tracks recency of experience for the Swedish UL pilot certificate (TSFS 2021:26):
 
-- 12 h flygtid och 12 starter/landningar de senaste 12 månaderna (rullande)
-- när du tidigast hamnar under gränsen, och vad du behöver ha flugit inför varje datum
-- passagerare: 10 h efter certifikatet och 3 landningar senaste 90 dagarna
-- senaste datum för repetitionsutbildning med instruktör
+- 12 hours of flight time and 12 take-offs/landings in the last 12 months (rolling)
+- the earliest date you fall below the limit, and how much you need to have flown by each date
+- passengers: 10 hours after the certificate was issued and 3 landings in the last 90 days
+- the deadline for refresher training with an instructor
 
-Statiska filer på GitHub Pages, data och inloggning i Supabase. Inloggning med engångskod via e-post,
-inget lösenord. Varje användare ser bara sina egna pass (row level security). Fotoinläsning av
-loggbokssidor med användarens egen Claude-nyckel, som bara sparas på enheten.
+Static files on GitHub Pages; data and sign-in in Supabase. Password-less sign-in by email. Each user
+only sees their own flights (row level security). Logbook pages can be read from photos with the
+user's own Claude API key, which is stored only on the device.
 
-## Filer
+**Language:** the app UI is Swedish. Everything else in this repository – code, comments, docs and
+commit messages – is English.
+
+## Files
 
 | | |
 |---|---|
-| `index.html`, `styles.css`, `app.js`, `logic.js` | appen |
-| `config.js` | Supabase-adress och publik nyckel för dev och prod |
-| `sw.js`, `manifest.webmanifest`, `icons/` | PWA: offline-skal och hemskärmsikon |
-| `vendor/supabase.js` | supabase-js 2.120.0 (UMD), så appen inte beror på ett CDN |
-| `supabase/migrations/` | databasschema och regler |
-| `.github/workflows/supabase-migrations.yml` | valfritt: kör migrationer automatiskt |
+| `index.html`, `styles.css`, `app.js`, `logic.js` | the app (`logic.js` is pure logic without DOM or network) |
+| `config.js` | Supabase URL and public key for dev and prod |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA: offline shell and home-screen icon |
+| `vendor/supabase.js` | supabase-js 2.120.0 (UMD), vendored so the app does not depend on a CDN |
+| `supabase/migrations/` | database schema and policies |
+| `.github/workflows/supabase-migrations.yml` | optional: applies migrations automatically |
 
-## 1. Supabase – två projekt
+## 1. Supabase – two projects
 
-Skapa två projekt på supabase.com, t.ex. `flygtrim-dev` och `flygtrim-prod`, region Stockholm (eu-north-1)
-eller Frankfurt. Gör följande i **båda**:
+Create two projects on supabase.com, e.g. `flygtrim-dev` and `flygtrim-prod`, in an EU region.
+On creation, keep *Enable Data API*, *Grant API access to new tables automatically* and
+*Enable RLS on new tables automatically* checked, and the default Postgres type.
 
-1. **Schema:** SQL Editor → klistra in `supabase/migrations/20261202000000_init.sql` → Run.
-   (Eller med CLI: `supabase link --project-ref <ref>` och `supabase db push`.)
-2. **Inloggning:** Authentication → Sign In / Providers → Email: på. *Confirm email* på.
-3. **Mejlet:** standardmallen med länk fungerar. På iPhone öppnas en länk i Safari och inte i den
-   installerade appen, så i appen håller du fingret på länken i mejlet → *Kopiera länk* → klistrar in
-   den i inloggningsrutan (eller trycker *Klistra in*). Appen verifierar länkens engångsnyckel själv.
-   **Öppna inte länken först** – den kan bara användas en gång.
+Then, in **both** projects:
 
-   Vill du hellre ha en sexsiffrig kod (kräver egen SMTP, se nedan): Authentication → Emails →
-   Templates → *Magic Link* och *Confirm signup*, lägg in `{{ .Token }}` i mallen. Appen tar emot båda.
-4. **Adresser:** Authentication → URL Configuration
+1. **Schema:** SQL Editor → run every file in `supabase/migrations/` in order.
+   (Or with the CLI: `supabase link --project-ref <ref>` and `supabase db push`.)
+2. **Sign-in:** Authentication → Sign In / Providers → Email: enabled, *Confirm email* enabled.
+3. **Email:** the default template with a link works. On iPhone a link opens in Safari rather than in
+   the installed app, so in the app you long-press the link in the email → *Copy Link* → paste it into
+   the sign-in field (or tap *Klistra in*). The app verifies the link's one-time token itself.
+   **Do not open the link first** – it can only be used once.
+
+   To send a numeric code instead (requires custom SMTP, see below): Authentication → Emails →
+   Templates → *Magic link* and *Confirm sign up*, and include `{{ .Token }}`. The app accepts both.
+4. **URLs:** Authentication → URL Configuration
    - dev: Site URL `http://localhost:8000`
-   - prod: Site URL `https://<ditt-namn>.github.io/flygtrim/`
-5. **Nycklar:** Project Settings → API → kopiera *Project URL* och *anon/publishable key* till
-   `config.js` (dev resp. prod). Använd **aldrig** `service_role`-nyckeln i appen.
+   - prod: Site URL `https://<your-user>.github.io/flygtrim/`
+5. **Keys:** Project Settings → API → copy the *Project URL* and the *publishable/anon key* into
+   `config.js` (dev and prod). **Never** use the secret/`service_role` key in the app.
 
-### Prod: egen e-post
+### Prod: custom SMTP
 
-Supabase inbyggda e-post är bara för test och har låga gränser. I prod: Authentication → Emails →
-SMTP Settings och koppla t.ex. Resend eller din vanliga e-postleverantör.
+Supabase's built-in email is meant for testing: it has low rate limits and generally only delivers to
+members of the project's team. For prod, set up Authentication → Emails → SMTP Settings, e.g. with an
+iCloud or Gmail app password, Resend or your regular mail provider. Rate limits can then be raised under
+Authentication → Rate Limits.
 
-### Stäng nyregistrering (valfritt)
+### Close sign-ups (optional)
 
-När du och de som ska använda appen har loggat in en gång: Authentication → Sign In / Providers →
-stäng av *Allow new users to sign up*. Då kan ingen annan skapa konto i ditt projekt.
+Once everyone who should use the app has signed in once: Authentication → Sign In / Providers →
+disable *Allow new users to sign up*.
 
-### Håll gratisprojektet vaket
+### Keep the free project awake
 
-Gratisprojekt pausas efter en vecka utan aktivitet. En automation i Home Assistant som anropar
-databasen några gånger i veckan räcker:
+Free projects pause after a week without database activity. A Home Assistant automation that calls the
+database a couple of times a week is enough:
 
 ```yaml
 # configuration.yaml
@@ -65,54 +73,61 @@ rest_command:
     url: "https://<prod-ref>.supabase.co/rest/v1/rpc/ping"
     method: POST
     headers:
-      apikey: "<prod anon key>"
+      apikey: "<prod publishable key>"
       Content-Type: "application/json"
     payload: "{}"
 ```
 
-och en automation med tidstrigger (t.ex. måndag och torsdag 04:00) som kör `rest_command.flygtrim_ping`.
+and an automation with a time trigger (e.g. Monday and Thursday 04:00) that calls `rest_command.flygtrim_ping`.
 
 ## 2. GitHub Pages
 
-1. Skapa repot `flygtrim` och pusha innehållet i den här mappen till `main`.
-2. Settings → Pages → *Deploy from a branch* → `main` / `(root)`.
-3. Appen finns på `https://<ditt-namn>.github.io/flygtrim/`. Där används prod-miljön automatiskt.
+Settings → Pages → *Deploy from a branch* → `main` / `(root)`. The app is served at
+`https://<your-user>.github.io/flygtrim/`, where it uses the prod environment automatically.
+`.nojekyll` makes GitHub publish the files as they are.
 
-`.nojekyll` gör att GitHub publicerar filerna som de är.
-
-### Lokalt mot dev
+### Running locally against dev
 
 ```sh
 python3 -m http.server 8000
 ```
-och öppna `http://localhost:8000`. En gul DEV-etikett visar att du är mot dev.
-`?env=prod` eller `?env=dev` i adressen tvingar en miljö.
 
-## 3. Första gången i appen
+and open `http://localhost:8000`. A yellow DEV badge shows that you are on dev.
+`?env=prod` or `?env=dev` in the URL forces an environment.
 
-1. Öppna appen i Safari → Dela → *Lägg till på hemskärmen*. Öppna sedan från hemskärmen.
-2. Logga in med e-post och koden du får.
-3. Inställningar → fyll i certifikatdatum (2026-10-30) och senaste datum för repetitionsutbildning.
-4. Inställningar → *Importera CSV* → välj en CSV med dina pass (spara den i Filer först).
-   Lägg aldrig CSV-filer med pass i repot – det är publikt.
-5. Valfritt: lägg in din Claude-nyckel (från console.anthropic.com) för fotoinläsning.
-   Nyckeln behöver läggas in en gång per enhet.
+## 3. First use
 
-## Ny version
+1. Open the app in Safari → Share → *Add to Home Screen*, then open it from the home screen.
+2. Sign in with your email.
+3. *Inställningar* → enter the certificate issue date and the refresher training deadline.
+4. *Inställningar* → *Importera CSV* to import existing flights (save the file in Files first).
+   **Never commit CSV files with flight data to this repository** – it is public, and `.gitignore`
+   blocks `*.csv`.
+5. Optional: add your Claude API key (from console.anthropic.com) for photo scanning. The key has to be
+   entered once per device.
 
-Höj `VERSION` i `sw.js` (och `APP_VERSION` i `app.js`) vid varje publicering. Då visar appen
-*Ny version av Flygtrim finns – Ladda om* i stället för att hålla kvar den gamla.
+### CSV format
 
-## Databasändringar
+Columns `flight_date, dep_airport, arr_airport, off_time, on_time, flight_hours, role, landings, remarks`,
+with `role` one of `dual`, `solo`, `pic`. The Swedish column names used by earlier exports
+(`datum, fran, till, av, pa, tid, funktion, landningar, anm`) are also accepted. Rows that already exist
+(same date, off time and flight time) are skipped.
 
-Lägg en ny fil i `supabase/migrations/` (`ÅÅÅÅMMDDhhmmss_beskrivning.sql`). Kör mot dev först och
-sedan mot prod. Workflowen i `.github/workflows/` gör det automatiskt om du lägger in hemligheterna
-som står i filen: push till en annan gren → dev, push till `main` → prod.
+## Releasing a new version
 
-## Integritet
+Bump `VERSION` in `sw.js` and `APP_VERSION` in `app.js`. The installed app then shows a
+"new version – reload" banner instead of serving the old files from its cache.
 
-- Passen lagras i ditt Supabase-projekt och syns bara för den inloggade användaren.
-- Claude-nyckeln sparas i webbläsarens lokala lagring på enheten och skickas bara till Anthropic.
-- Foton skickas till Anthropic för avläsning och sparas inte av Flygtrim.
+## Database changes
 
-Flygtrim är ett hjälpmedel. Loggboken och regelverket gäller.
+Add a new file in `supabase/migrations/` (`YYYYMMDDhhmmss_description.sql`). Apply it to dev first, then
+prod. The workflow in `.github/workflows/` does this automatically once the secrets listed in it are set:
+a push to another branch goes to dev, a push to `main` goes to prod.
+
+## Privacy
+
+- Flights are stored in your Supabase project and are only visible to the signed-in user.
+- The Claude key is stored in the browser's local storage on the device and is only sent to Anthropic.
+- Photos are sent to Anthropic for reading and are not stored by Flygtrim.
+
+Flygtrim is an aid. The logbook and the regulations take precedence.
