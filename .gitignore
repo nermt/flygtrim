@@ -1,0 +1,3 @@
+# Passdata hör inte hemma i ett publikt repo
+*.csv
+.DS_Store

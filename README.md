@@ -21,7 +21,6 @@ loggbokssidor med användarens egen Claude-nyckel, som bara sparas på enheten.
 | `vendor/supabase.js` | supabase-js 2.120.0 (UMD), så appen inte beror på ett CDN |
 | `supabase/migrations/` | databasschema och regler |
 | `.github/workflows/supabase-migrations.yml` | valfritt: kör migrationer automatiskt |
-| `import/loggbok-sid26-29.csv` | dina 23 pass från loggboken, för import |
 
 ## 1. Supabase – två projekt
 
@@ -94,7 +93,8 @@ och öppna `http://localhost:8000`. En gul DEV-etikett visar att du är mot dev.
 1. Öppna appen i Safari → Dela → *Lägg till på hemskärmen*. Öppna sedan från hemskärmen.
 2. Logga in med e-post och koden du får.
 3. Inställningar → fyll i certifikatdatum (2026-10-30) och senaste datum för repetitionsutbildning.
-4. Inställningar → *Importera CSV* → välj `import/loggbok-sid26-29.csv` (spara den i Filer först).
+4. Inställningar → *Importera CSV* → välj en CSV med dina pass (spara den i Filer först).
+   Lägg aldrig CSV-filer med pass i repot – det är publikt.
 5. Valfritt: lägg in din Claude-nyckel (från console.anthropic.com) för fotoinläsning.
    Nyckeln behöver läggas in en gång per enhet.
 
